@@ -133,7 +133,7 @@ VisitHistory.css = `
   justify-content: center;
   align-items: baseline;
   gap: 0.4rem;
-  margin-bottom: 1rem;
+  margin-bottom: 3rem;
   font-family: var(--bodyFont);
   font-size: 0.9rem;
 }
