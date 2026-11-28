@@ -2,6 +2,17 @@ import { concatenateResources } from "../util/resources"
 import { classNames } from "../util/lang"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 
+// "/en" or "/en/..." = English; everything else = Dutch (default)
+const isEnglishActive = () => {
+  const p = window.location.pathname
+  return p === "/en" || p.startsWith("/en/")
+}
+
+const matchesActiveLang = (slug: string) => {
+  const slugIsEnglish = slug === "en" || slug.startsWith("en/")
+  return isEnglishActive() ? slugIsEnglish : !slugIsEnglish
+}
+
 type FlexConfig = {
   components: {
     Component: QuartzComponent
