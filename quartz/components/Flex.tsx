@@ -2,17 +2,6 @@ import { concatenateResources } from "../util/resources"
 import { classNames } from "../util/lang"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 
-// "/en" or "/en/..." = English; everything else = Dutch (default)
-const isEnglishActive = () => {
-  const p = window.location.pathname
-  return p === "/en" || p.startsWith("/en/")
-}
-
-const matchesActiveLang = (slug: string) => {
-  const slugIsEnglish = slug === "en" || slug.startsWith("en/")
-  return isEnglishActive() ? slugIsEnglish : !slugIsEnglish
-}
-
 type FlexConfig = {
   components: {
     Component: QuartzComponent
@@ -22,6 +11,9 @@ type FlexConfig = {
     order?: number
     align?: "start" | "end" | "center" | "stretch"
     justify?: "start" | "end" | "center" | "between" | "around"
+    // Only render this component when the page's language matches (e.g. "nl" or "en").
+    // Leave undefined to show it on every page.
+    lang?: string
   }[]
   direction?: "row" | "row-reverse" | "column" | "column-reverse"
   wrap?: "nowrap" | "wrap" | "wrap-reverse"
@@ -33,28 +25,31 @@ export default ((config: FlexConfig) => {
     const direction = config.direction ?? "row"
     const wrap = config.wrap ?? "nowrap"
     const gap = config.gap ?? "1rem"
+    const pageLang = (props.fileData.frontmatter?.lang as string | undefined) ?? "nl"
 
     return (
       <div
         class={classNames(props.displayClass, "flex-component")}
         style={`flex-direction: ${direction}; flex-wrap: ${wrap}; gap: ${gap};`}
       >
-        {config.components.map((c) => {
-          const grow = c.grow ? 1 : 0
-          const shrink = (c.shrink ?? true) ? 1 : 0
-          const basis = c.basis ?? "auto"
-          const order = c.order ?? 0
-          const align = c.align ?? "center"
-          const justify = c.justify ?? "center"
+        {config.components
+          .filter((c) => !c.lang || c.lang === pageLang)
+          .map((c) => {
+            const grow = c.grow ? 1 : 0
+            const shrink = (c.shrink ?? true) ? 1 : 0
+            const basis = c.basis ?? "auto"
+            const order = c.order ?? 0
+            const align = c.align ?? "center"
+            const justify = c.justify ?? "center"
 
-          return (
-            <div
-              style={`flex-grow: ${grow}; flex-shrink: ${shrink}; flex-basis: ${basis}; order: ${order}; align-self: ${align}; justify-self: ${justify};`}
-            >
-              <c.Component {...props} />
-            </div>
-          )
-        })}
+            return (
+              <div
+                style={`flex-grow: ${grow}; flex-shrink: ${shrink}; flex-basis: ${basis}; order: ${order}; align-self: ${align}; justify-self: ${justify};`}
+              >
+                <c.Component {...props} />
+              </div>
+            )
+          })}
       </div>
     )
   }
