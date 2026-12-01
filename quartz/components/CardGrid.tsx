@@ -49,7 +49,7 @@ CardGrid.css = `
   margin: 2rem 0;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 100px) {
   .card-grid {
     grid-template-columns: repeat(1, 1fr);
   }
