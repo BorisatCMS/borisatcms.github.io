@@ -77,7 +77,7 @@ CardGrid.css = `
 }
 
 .card-grid-item:hover {
-  transform: translateY(-2px);
+  transform: translateY(-20px);
 }
 
 .card-grid-item-empty {
