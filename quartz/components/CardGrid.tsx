@@ -49,7 +49,7 @@ CardGrid.css = `
   margin: 2rem 0;
 }
 
-@media (max-width: 100px) {
+@media (max-width: 800px) {
   .card-grid {
     grid-template-columns: repeat(1, 1fr);
   }
@@ -73,7 +73,7 @@ CardGrid.css = `
   background-size: 3px 3px;
   color: #fff;
   text-decoration: none;
-  transition: transform 0.15s ease;
+  transition: transform 0.50s ease;
 }
 
 .card-grid-item:hover {
