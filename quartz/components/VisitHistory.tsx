@@ -87,6 +87,10 @@ function renderVisitHistory() {
     a.href = displayPath;
     a.className = "internal visit-history-link";
     a.textContent = displayTitle;
+    // The homepage link just takes you home: no hover preview popup.
+    const itemIsHome =
+      item.translationKey === "home" || displayPath === "/" || displayPath === "/en";
+    if (itemIsHome) a.dataset.noPopover = "true";
     container.appendChild(a);
   });
 

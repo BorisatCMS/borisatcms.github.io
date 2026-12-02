@@ -181,6 +181,9 @@ async function expandCard(card, url) {
       backdrop.remove();
       raiseControls(false);
       window.__cardAnimating = false;
+      // If the page didn't change after all (e.g. another page change was
+      // already running), the card would otherwise stay invisible.
+      card.classList.remove("is-expand-source");
     }, 600);
     cardExpanding = false;
   }
@@ -364,6 +367,18 @@ function shrinkCard() {
   document.documentElement.appendChild(overlay);
   // Hidden until the copy lands on it, so the card isn't seen twice.
   card.classList.add("is-expand-source");
+  // Safety net: the landing below runs on animation frames, which the
+  // browser pauses in a background tab. Never leave the card invisible or
+  // the copy on top of it.
+  setTimeout(() => {
+    if (!overlay.isConnected) return; // finished normally
+    card.classList.remove("is-expand-source");
+    overlay.remove();
+    backdrop.remove();
+    pageZoom("reset");
+    raiseControls(false);
+    window.__cardAnimating = false;
+  }, 1500);
   overlay.getBoundingClientRect(); // start full screen
   overlay.classList.remove("is-open");
   backdrop.classList.remove("is-open");
@@ -407,6 +422,10 @@ function setupCardPress() {
   // A new page: no card is hovered any more (mouseleave never fires for a
   // card that was clicked away).
   document.documentElement.classList.remove("card-hover");
+  // No card should ever be left hidden by an animation that got cut off.
+  if (!window.__cardAnimating) {
+    document.querySelectorAll(".is-expand-source").forEach((c) => c.classList.remove("is-expand-source"));
+  }
   const maxAge = ${BADGE_DAYS} * 24 * 60 * 60 * 1000;
   // A change that touched every card's page (a site-wide edit) isn't news
   // for any one card, so then no card in that grid gets a dot.
