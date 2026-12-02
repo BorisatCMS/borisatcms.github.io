@@ -18,6 +18,9 @@ const BADGE_DAYS = 19
 
 const isVideo = (src: string) => /\.(mp4|webm|mov)(\?|$)/i.test(src)
 
+/** showreels.mp4 -> showreels-poster.webp (first frame of the clip). */
+const posterOf = (src: string) => src.replace(/\.(mp4|webm|mov)(\?.*)?$/i, "-poster.webp")
+
 // Renders as a colorful card grid when the page's frontmatter has a `cards:` list, e.g.:
 //   cards:
 //     - title: Getting Started
@@ -52,9 +55,18 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
               <div class="card-grid-preview" aria-hidden="true">
                 {isVideo(card.preview) ? (
                   // preload="auto": the clip is downloaded with the page, so it
-                  // shows and plays the moment the mouse (or a finger) touches
-                  // the card instead of waiting to load first.
-                  <video src={card.preview} muted loop playsinline preload="auto"></video>
+                  // plays the moment the mouse (or a finger) touches the card.
+                  // The poster (the clip's first frame, saved next to it as
+                  // <name>-poster.webp) shows while the clip is still loading,
+                  // so the card never flashes empty.
+                  <video
+                    src={card.preview}
+                    poster={posterOf(card.preview)}
+                    muted
+                    loop
+                    playsinline
+                    preload="auto"
+                  ></video>
                 ) : (
                   <img src={card.preview} alt="" loading="lazy" />
                 )}
