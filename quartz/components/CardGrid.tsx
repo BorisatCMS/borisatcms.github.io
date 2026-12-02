@@ -92,9 +92,17 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
 CardGrid.afterDOMLoaded = `
 function setupCardPress() {
   const maxAge = ${BADGE_DAYS} * 24 * 60 * 60 * 1000;
-  document.querySelectorAll(".card-grid-badge[data-modified]").forEach((b) => {
-    const age = Date.now() - Number(b.dataset.modified);
-    b.classList.toggle("is-visible", age >= 0 && age < maxAge);
+  // A change that touched every card's page (a site-wide edit) isn't news
+  // for any one card, so then no card in that grid gets a dot.
+  document.querySelectorAll(".card-grid").forEach((grid) => {
+    const badges = [...grid.querySelectorAll(".card-grid-badge[data-modified]")];
+    const isRecent = (b) => {
+      const age = Date.now() - Number(b.dataset.modified);
+      return age >= 0 && age < maxAge;
+    };
+    const recent = badges.filter(isRecent);
+    const siteWide = badges.length > 1 && recent.length === badges.length;
+    badges.forEach((b) => b.classList.toggle("is-visible", !siteWide && recent.includes(b)));
   });
   const cards = document.querySelectorAll(".card-grid-item");
   const cleanups = [];
