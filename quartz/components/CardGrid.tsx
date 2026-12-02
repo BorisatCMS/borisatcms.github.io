@@ -51,7 +51,10 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
             {card.preview && (
               <div class="card-grid-preview" aria-hidden="true">
                 {isVideo(card.preview) ? (
-                  <video src={card.preview} muted loop playsinline preload="none"></video>
+                  // preload="auto": the clip is downloaded with the page, so it
+                  // shows and plays the moment the mouse (or a finger) touches
+                  // the card instead of waiting to load first.
+                  <video src={card.preview} muted loop playsinline preload="auto"></video>
                 ) : (
                   <img src={card.preview} alt="" loading="lazy" />
                 )}
