@@ -66,9 +66,13 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
                     loop
                     playsinline
                     preload="auto"
+                    draggable={false}
+                    disablepictureinpicture
+                    disableremoteplayback
+                    controlslist="nodownload noremoteplayback noplaybackrate"
                   ></video>
                 ) : (
-                  <img src={card.preview} alt="" loading="lazy" />
+                  <img src={card.preview} alt="" loading="lazy" draggable={false} />
                 )}
               </div>
             )}
@@ -87,11 +91,11 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
         )
         const cls = `card-grid-item${card.preview ? " has-preview" : ""}`
         return card.href ? (
-          <a class={cls} href={card.href} style={style}>
+          <a class={cls} href={card.href} style={style} draggable={false}>
             {content}
           </a>
         ) : (
-          <div class={`${cls} card-grid-item-empty`} style={style}>
+          <div class={`${cls} card-grid-item-empty`} style={style} draggable={false}>
             {content}
           </div>
         )
@@ -528,6 +532,12 @@ function setupCardPress() {
     card.addEventListener("touchcancel", release);
     card.addEventListener("touchmove", move, { passive: true });
     card.addEventListener("contextmenu", noMenu);
+    // No copying a card: no dragging it (or its picture) out, no selecting
+    // or copying its text, on every layout.
+    card.addEventListener("dragstart", noMenu);
+    card.addEventListener("selectstart", noMenu);
+    card.addEventListener("copy", noMenu);
+    card.addEventListener("cut", noMenu);
     card.addEventListener("click", open);
     card.addEventListener("mouseenter", play);
     card.addEventListener("mouseleave", pause);
@@ -539,6 +549,10 @@ function setupCardPress() {
       card.removeEventListener("touchcancel", release);
       card.removeEventListener("touchmove", move);
       card.removeEventListener("contextmenu", noMenu);
+      card.removeEventListener("dragstart", noMenu);
+      card.removeEventListener("selectstart", noMenu);
+      card.removeEventListener("copy", noMenu);
+      card.removeEventListener("cut", noMenu);
       card.removeEventListener("click", open);
     });
   });
@@ -596,6 +610,17 @@ CardGrid.css = `
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Copy protection for everything inside a card too (title, text, picture,
+   clip), so nothing can be selected, dragged or long-pressed out. */
+.card-grid-item *,
+.card-expand-overlay,
+.card-expand-overlay * {
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
 }
 
 /* Mouse: hover. Only on devices that really hover, so a tap on a phone
