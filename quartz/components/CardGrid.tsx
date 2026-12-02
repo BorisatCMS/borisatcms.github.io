@@ -105,11 +105,31 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
 // Also blocks the long-press context menu (Android) on the cards, and
 // plays/pauses a card's preview video along with hover or press.
 CardGrid.afterDOMLoaded = `
+// Which card was opened, kept in sessionStorage too, so the way back still
+// animates after the opened page was reloaded (memory is wiped by a reload,
+// sessionStorage is not). Also the path of the previous page, for the same
+// reason.
+const CARD_RETURN_KEY = "card-return";
+const CARD_LAST_PATH_KEY = "card-last-path";
+function storeGet(key) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+}
+function storeSet(key, value) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 // Click on a card: a copy of the card (its colour, or the preview picture /
 // current video frame) grows from the card to fill the whole screen, the
 // linked page loads underneath it, and then the copy fades away.
 let cardExpanding = false;
-async function expandCard(card, url) {
+async function expandCard(card, url, fromTouch) {
   if (cardExpanding) return;
   cardExpanding = true;
   const rect = card.getBoundingClientRect();
@@ -125,22 +145,25 @@ async function expandCard(card, url) {
 
   // If the preview is showing, carry it along so the picture doesn't jump.
   // It blurs away while the card grows, leaving the card colour on screen.
+  // On a phone a quick tap opens the page before the preview has faded in,
+  // so there it's always carried along: the same look as with a mouse.
   const preview = card.querySelector(".card-grid-preview");
-  if (preview && parseFloat(getComputedStyle(preview).opacity) > 0.5) {
+  let mediaSrc = null;
+  if (preview && (fromTouch || parseFloat(getComputedStyle(preview).opacity) > 0.5)) {
     const media = document.createElement("div");
     media.className = "card-expand-media";
     const video = preview.querySelector("video");
     const img = preview.querySelector("img");
+    if (video) mediaSrc = video.poster || null;
+    else if (img) mediaSrc = img.currentSrc || img.src;
     if (video && video.readyState >= 2) {
       const canvas = document.createElement("canvas");
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
       media.appendChild(canvas);
-    } else if (video && video.poster) {
-      media.style.backgroundImage = "url(" + video.poster + ")";
-    } else if (img) {
-      media.style.backgroundImage = "url(" + img.currentSrc + ")";
+    } else if (mediaSrc) {
+      media.style.backgroundImage = "url(" + mediaSrc + ")";
     }
     overlay.appendChild(media);
   }
@@ -151,6 +174,7 @@ async function expandCard(card, url) {
     scrollY: window.scrollY,
     media: overlay.querySelector(".card-expand-media"),
   };
+  storeSet(CARD_RETURN_KEY, { path: url.pathname, scrollY: window.scrollY, mediaSrc });
 
   // On <html>, not <body>: the page swap replaces <body> and would remove it.
   window.__cardAnimating = true;
@@ -325,11 +349,33 @@ function makeBackdrop(open) {
 // colour shrinks into that card, turning back into its colour and picture,
 // then fades to reveal the real card.
 function shrinkCard() {
-  const prevPath = window.__cardLastPath;
+  // Previous page and opened card: from memory when the visit stayed inside
+  // the site, from sessionStorage when a page was reloaded in between.
+  const prevPath = window.__cardLastPath ?? storeGet(CARD_LAST_PATH_KEY);
   window.__cardLastPath = window.location.pathname;
-  const info = window.__cardExpanded;
+  storeSet(CARD_LAST_PATH_KEY, window.location.pathname);
+  let info = window.__cardExpanded;
+  if (!info) {
+    const saved = storeGet(CARD_RETURN_KEY);
+    if (saved) {
+      info = { path: saved.path, scrollY: saved.scrollY, media: null };
+      if (saved.mediaSrc) {
+        info.media = document.createElement("div");
+        info.media.className = "card-expand-media";
+        info.media.style.backgroundImage = "url(" + saved.mediaSrc + ")";
+      }
+    }
+  }
   if (!info || info.path !== prevPath) return;
+  // Only a page that has this card may use it up. (Reloading the opened
+  // page itself also looks like "coming from that page"; using it up there
+  // left nothing to animate once you got back to the homepage.)
+  const card = [...document.querySelectorAll(".card-grid-item[href]")].find(
+    (c) => new URL(c.getAttribute("href"), window.location.href).pathname === info.path,
+  );
+  if (!card) return;
   window.__cardExpanded = null;
+  storeSet(CARD_RETURN_KEY, null);
 
   // Put the homepage straight back where you left it. Otherwise the browser
   // restores the scroll position a moment later, and the page slides along
@@ -338,11 +384,6 @@ function shrinkCard() {
     window.scrollTo({ top: info.scrollY, behavior: "instant" });
   }
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const card = [...document.querySelectorAll(".card-grid-item[href]")].find(
-    (c) => new URL(c.getAttribute("href"), window.location.href).pathname === info.path,
-  );
-  if (!card) return;
 
   // Size and position are animated frame by frame towards the card's
   // *current* spot, so it still lands exactly on the card when the page
@@ -454,7 +495,9 @@ function setupCardPress() {
       if (isLink) hoverZoom(false);
       if (video) video.pause();
     };
+    let lastTouch = 0;
     const press = (e) => {
+      lastTouch = Date.now();
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       card.classList.add("is-pressed");
@@ -477,7 +520,8 @@ function setupCardPress() {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       e.preventDefault();
       e.stopPropagation(); // keep Quartz's router from navigating before the animation
-      expandCard(card, new URL(href, window.location.href));
+      const fromTouch = e.pointerType === "touch" || Date.now() - lastTouch < 1500;
+      expandCard(card, new URL(href, window.location.href), fromTouch);
     };
     card.addEventListener("touchstart", press, { passive: true });
     card.addEventListener("touchend", release);
