@@ -15,6 +15,9 @@ import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } fro
 const script = `
 const STORAGE_KEY = "quartz-visit-trail";
 const MAX_TRAIL_LENGTH = 20;
+// Pages that never appear in the trail (reached via the footer link, not
+// part of the browsing path) — matched by translationKey, both languages.
+const EXCLUDED_KEYS = ["all-rights-reserved"];
 
 function readTrail() {
   try {
@@ -56,6 +59,7 @@ function renderVisitHistory() {
   // the *other-language version of this same page*, not a different page,
   // so switching language must not leave a stale link to itself behind.
   const trail = storedTrail.filter((item) => {
+    if (EXCLUDED_KEYS.includes(item.translationKey)) return false;
     if (item.path === currentPath) return false;
     if (currentTranslationKey && item.translationKey === currentTranslationKey) return false;
     return true;
@@ -86,7 +90,9 @@ function renderVisitHistory() {
     container.appendChild(a);
   });
 
-  trail.push({ path: currentPath, title: currentTitle, translationKey: currentTranslationKey });
+  if (!EXCLUDED_KEYS.includes(currentTranslationKey)) {
+    trail.push({ path: currentPath, title: currentTitle, translationKey: currentTranslationKey });
+  }
   writeTrail(trail);
 }
 

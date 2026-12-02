@@ -142,14 +142,6 @@ body[data-slug="portfolio-en/werkwijze"] .page > #quartz-body {
   }
 }
 
-// Visit-history trail ("list of pages") hidden on the rights-reserved
-// pages, both languages — reached directly via the footer link, not by
-// clicking through other content. (Werkwijze keeps its trail.)
-body[data-slug="portfolio/alle-rechten-voorbehouden"] #visit-history-trail,
-body[data-slug="portfolio-en/all-rights-reserved"] #visit-history-trail {
-  display: none;
-}
-
 // Sub-headings ("secondary" text like the Timeline's 2021/2022/2023 section
 // markers, and the Table of Contents entries built from them) switch to the
 // body font instead of the decorative Amatic SC used for the big h1 title —
@@ -183,6 +175,44 @@ footer {
 footer p,
 footer ul {
   margin: 0;
+}
+
+// Mobile: the single nowrap row is wider than a phone screen. Chrome happened
+// to squeeze it into narrow columns, but Firefox Android kept it on one line,
+// which ran off both sides and widened the page, so the fixed NL/EN switch
+// (bottom-right) ended up off-screen. Stack it instead: copyright text
+// (allowed to wrap) centred, with the "Wat houdt het in?" link below it.
+// (Scoped under #quartz-body so it beats later same-specificity footer
+// rules, e.g. Footer.css's own margin-bottom.)
+@media all and ($mobile) {
+  #quartz-body footer {
+    flex-direction: column;
+    flex-wrap: wrap;
+    white-space: normal;
+    text-align: center;
+    gap: 0.4rem;
+    // Clear the floating search/darkmode and NL/EN buttons at the bottom.
+    margin-bottom: 5.5rem;
+  }
+
+  #quartz-body footer p,
+  #quartz-body footer ul,
+  #quartz-body footer a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
+  #quartz-body footer ul {
+    justify-content: center;
+  }
+
+  // Safety net: nothing may widen the page sideways on phones (Firefox
+  // grows the layout viewport instead of clipping, moving fixed elements).
+  html,
+  body {
+    overflow-x: clip;
+  }
 }
 
 // The page shell has its own background shade distinct from <body>, which

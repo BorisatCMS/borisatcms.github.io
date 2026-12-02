@@ -31,6 +31,7 @@ cards:
     subhead: Wat ik vandaag voor jou kan maken.
     color: "#ad7e95"
     href: /portfolio/showreels
+    preview: /static/previews/showreels.webp
   - title: FAQ
     subhead: Prijs? Samenwerking? Koffie?
     color: "#aab172"

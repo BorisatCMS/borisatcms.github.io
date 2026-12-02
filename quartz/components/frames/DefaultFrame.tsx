@@ -5,6 +5,7 @@ import CardGridConstructor from "../CardGrid"
 import SocialLinksConstructor from "../SocialLinks"
 import ContentMetaConstructor from "../ContentMeta"
 import VisitHistoryConstructor from "../VisitHistory"
+import SearchLangFilterConstructor from "../SearchLangFilter"
 import TocToggleConstructor from "../TocToggle"
 import LanguageSwitcherConstructor from "../LanguageSwitcher"
 import FooterConstructor from "../Footer"
@@ -14,6 +15,7 @@ const CardGrid = CardGridConstructor()
 const SocialLinks = SocialLinksConstructor()
 const ContentMeta = ContentMetaConstructor()
 const VisitHistory = VisitHistoryConstructor()
+const SearchLangFilter = SearchLangFilterConstructor()
 const TocToggle = TocToggleConstructor()
 const LanguageSwitcher = LanguageSwitcherConstructor()
 const Footer = FooterConstructor()
@@ -21,6 +23,7 @@ componentRegistry.register("CardGrid", CardGridConstructor, "core")
 componentRegistry.register("SocialLinks", SocialLinksConstructor, "core")
 componentRegistry.register("ContentMeta", ContentMetaConstructor, "core")
 componentRegistry.register("VisitHistory", VisitHistoryConstructor, "core")
+componentRegistry.register("SearchLangFilter", SearchLangFilterConstructor, "core")
 componentRegistry.register("TocToggle", TocToggleConstructor, "core")
 componentRegistry.register("LanguageSwitcher", LanguageSwitcherConstructor, "core")
 componentRegistry.register("Footer", FooterConstructor, "core")
@@ -59,6 +62,7 @@ export const DefaultFrame: PageFrame = {
             </Header>
             <div class="popover-hint">
               <VisitHistory {...componentData} />
+              <SearchLangFilter {...componentData} />
               {beforeBody.map((BodyComponent) => (
                 <BodyComponent {...componentData} />
               ))}

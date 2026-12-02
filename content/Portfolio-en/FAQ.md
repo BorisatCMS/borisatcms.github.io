@@ -75,11 +75,41 @@ translationKey: faq
 }
 @media (max-width: 800px) {
   .contact-form-checkbox {
-    margin-left: 12px;
+    margin-left: 16px;
   }
 }
-.contact-form-checkbox input {
-  margin-top: 0.2rem;
+/* Privacy checkbox: bigger, coloured border so it stands out. Also undoes
+   base.scss's negative left margin (meant for to-do lists), which pulled
+   it against the screen edge on mobile. */
+.contact-form-checkbox input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.1rem 0 0 0;
+  opacity: 0.8;
+  transform: none;
+  border: 2px solid var(--secondary);
+  border-radius: 5px;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+.contact-form-checkbox input[type="checkbox"]:hover,
+.contact-form-checkbox input[type="checkbox"]:focus-visible {
+  box-shadow: 0 0 0 4px var(--highlight);
+  outline: none;
+  opacity: 1;
+}
+.contact-form-checkbox input[type="checkbox"]:checked {
+  background-color: var(--secondary);
+}
+.contact-form-checkbox input[type="checkbox"]:checked::after {
+  left: 50%;
+  top: 45%;
+  width: 5px;
+  height: 9px;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 .contact-form button {
   align-self: flex-start;

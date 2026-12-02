@@ -3,6 +3,8 @@ title: Wat houdt het in?
 unlisted: true
 lang: nl
 translationKey: all-rights-reserved
+# Table of Contents switched off for now (remove this line to bring it back).
+enableToc: false
 ---
 
 ### In het kort

@@ -3,6 +3,8 @@ title: What does it contain?
 unlisted: true
 lang: en
 translationKey: all-rights-reserved
+# Table of Contents switched off for now (remove this line to bring it back).
+enableToc: false
 ---
 
 ### In short
