@@ -7,6 +7,7 @@ cards:
     subhead: And why sound makes up half the experience.
     color: "#5b9aa0"
     href: /portfolio-en/waarom-ik...
+    preview: /static/previews/waarom-ik.webp
   - title: Camera
     subhead: Capturing moments on location
     color: "#649aea"
@@ -15,6 +16,7 @@ cards:
     subhead: Strengthening the message
     color: "#bf7d1a"
     href: /portfolio-en/motion
+    preview: /static/previews/motion.mp4
   - title: Sound
     subhead: Creating atmosphere and experience
     color: "#eb856f"
@@ -23,6 +25,7 @@ cards:
     subhead: What I've made since 2021
     color: "#e18fa7"
     href: /portfolio-en/timeline
+    preview: /static/previews/timeline.webp
   - title: Working Method
     subhead: From scriptwriting to filming and editing.
     color: "#d1a13a"
@@ -36,6 +39,7 @@ cards:
     subhead: Price? Collaboration? Coffee?
     color: "#aab172"
     href: /portfolio-en/faq
+    preview: /static/previews/faq.webp
 ---
 
 Camera. Motion. Sound. 5 years of experience.
