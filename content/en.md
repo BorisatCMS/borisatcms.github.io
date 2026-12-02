@@ -12,6 +12,7 @@ cards:
     subhead: Capturing moments on location
     color: "#649aea"
     href: /portfolio-en/camera
+    preview: /static/previews/camera.mp4
   - title: Motion
     subhead: Strengthening the message
     color: "#bf7d1a"
@@ -21,6 +22,7 @@ cards:
     subhead: Creating atmosphere and experience
     color: "#eb856f"
     href: /portfolio-en/sound
+    preview: /static/previews/sound.mp4
   - title: Timeline
     subhead: What I've made since 2021
     color: "#e18fa7"
@@ -30,11 +32,12 @@ cards:
     subhead: From scriptwriting to filming and editing.
     color: "#d1a13a"
     href: /portfolio-en/werkwijze
+    preview: /static/previews/werkwijze.mp4
   - title: Showreels
     subhead: What I can make for you today.
     color: "#ad7e95"
     href: /portfolio-en/showreels
-    preview: /static/previews/showreels.webp
+    preview: /static/previews/showreels.mp4
   - title: FAQ
     subhead: Price? Collaboration? Coffee?
     color: "#aab172"
