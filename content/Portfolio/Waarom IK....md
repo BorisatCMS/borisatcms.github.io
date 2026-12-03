@@ -18,9 +18,19 @@ Het scherm is nog steeds hetzelfde, maar de telefoon vervult zijn allerbelangrij
 Als het beeld - het scherm van de telefoon - de vraag ‘wat gebeurt er?’ beantwoordt, dan beantwoordt het geluid de vraag ‘waar moeten we op letten en hoe aangenaam is het om de video te bekijken?’.
 ![[IMG20250520110040.jpg|298]]
 Mijn naam is Borys Popov, ik ben 19 jaar oud en ik doe dit sinds 2021 als hobby en voor mijn portfolio.
-
-5 jaar?! Hoe lang is dat alweer? Hieronder vindt u mijn uitgebreidere biografie:
+5 jaar?! Hoe lang is dat alweer? Hieronder vindt u mijn uitgebreide werkgeschiedenis:
 [[Portfolio/Timeline]]
+
+## Over mij
+Ik kom uit Oekraïne en woon sinds 2022 in Dongen.
+
+**Hoe ik bij video kwam.** Ik wilde altijd al iets met IT doen. Ik heb van alles geprobeerd: software testen, grafisch ontwerpen in Illustrator, UI/UX-design, programmeren in JavaScript en video editen. UI/UX viel tegen: alles pixel voor pixel uitmeten was niets voor mij. Bij het editen ontdekte ik iets wat ik niet had verwacht: ik typ niet alleen op een toetsenbord, ik vertel verhalen.
+
+**Waarom geluid.** Op mijn negende begon ik met piano, nadat de muziekschool bij ons op school langskwam. Mijn docenten merkten al snel dat ik absoluut gehoor heb. Dat gebruik ik nu in elke video: ik hoor meteen of muziek, ritme en geluid kloppen.
+
+**Nu.** Ik zit in het laatste jaar van een driejarige mbo-opleiding "AV-specialist" bij Yonder (voorheen ROC Tilburg). Daar leer ik niet alleen editen, maar ook filmen en geluid opnemen.
+
+**Naast het werk.** Ik doe al drie jaar aan kickboksen, voor mijn zelfvertrouwen en mijn gezondheid.
 
 
 
