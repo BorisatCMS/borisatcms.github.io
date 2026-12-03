@@ -1,5 +1,5 @@
 ---
-title: Privacyverklaring
+title: Privacy Verklaring
 unlisted: true
 lang: nl
 translationKey: privacyverklaring
