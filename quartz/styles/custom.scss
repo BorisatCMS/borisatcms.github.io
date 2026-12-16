@@ -1,9 +1,10 @@
 @use "./variables.scss" as *;
 
-// Bump the base font size site-wide (scales every rem-based size) and center
-// all text in the main content column.
+// Base font size site-wide (scales every rem-based size): paragraph text
+// stays at ~15px per the design rules. Also center all text in the main
+// content column.
 html {
-  font-size: 19px;
+  font-size: 15px;
 }
 
 .center article,
