@@ -32,7 +32,7 @@ html {
 .faq-list summary {
   cursor: pointer;
   font-family: var(--bodyFont);
-  font-weight: 600;
+  font-weight: 700;
   color: #ae4e0d;
   list-style: none;
 }
@@ -62,7 +62,8 @@ html {
 .section-label {
   font-family: var(--bodyFont);
   font-weight: 700;
-  font-size: 1.3rem;
+  // Same size as a real h2, so every section heading on the site matches.
+  font-size: 1.4rem;
   color: #ae4e0d;
   margin: 2rem 0 0 0;
 }
@@ -157,6 +158,9 @@ body[data-slug="portfolio-en/werkwijze"] .page > #quartz-body {
 .center h6,
 .toc h3 {
   font-family: var(--bodyFont);
+  // All headings bold (base.scss leaves them at the font's default weight,
+  // which looks thin in Courier Prime).
+  font-weight: 700;
 }
 
 // Footer: keep the "Created with Quartz © year" text and the link list on a
