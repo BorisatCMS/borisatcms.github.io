@@ -118,6 +118,11 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
                 <span class="card-grid-goo-bottom"></span>
               </span>
             )}
+            {!HOVER_PREVIEW && card.preview && (
+              // Loading animation in the picture box while the pictures
+              // download (see .stills-waiting).
+              <span class="card-grid-loading" aria-hidden="true"></span>
+            )}
             {!HOVER_PREVIEW &&
               card.preview &&
               stillMedia(
@@ -837,11 +842,49 @@ CardGrid.css = `
   --box-gap: 0.5rem;
 }
 
-/* Waiting for every picture to download: pictures (and the liquid bridge
-   under them) hidden; the coloured text boxes are already there. */
-.card-grid.stills-waiting .card-grid-still,
-.card-grid.stills-waiting .card-grid-goo-bottom {
+/* Waiting for every picture to download: pictures hidden; the picture
+   boxes show a soft light sweeping across them instead, which stops once
+   all pictures have arrived. */
+.card-grid.stills-waiting .card-grid-still {
   opacity: 0;
+}
+.card-grid-loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
+  z-index: 0;
+  border-radius: 0.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background-color: color-mix(in srgb, var(--card-color), black 25%);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--card-color), white 35%) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: card-loading-sweep 1.4s ease-in-out infinite;
+}
+.card-grid.stills-waiting .card-grid-loading {
+  opacity: 1;
+}
+@keyframes card-loading-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-grid-loading {
+    animation: none;
+  }
 }
 /* All downloaded: they rise into place and fade in, one card after the
    other. */
