@@ -512,3 +512,86 @@ footer ul {
     display: flex;
   }
 }
+
+// Buttons — modelled on shortcuts.design: a gradient pill with a soft inset
+// bevel, a glow and slight grow on hover, and a press-in on click.
+// `.btn-secondary` is the outlined variant (like their "Twitter" button).
+// Applies to every text button on the site; the small round icon buttons
+// (search, dark mode, TOC) keep their own look.
+:root {
+  // Same purple as the round search/dark-mode/social buttons (--tertiary):
+  // a gradient from a deeper shade of it on the left to a lighter one on
+  // the right.
+  --btn-color: var(--tertiary);
+  --btn-gradient: linear-gradient(
+    109.09deg,
+    color-mix(in srgb, var(--tertiary), black 25%) 0%,
+    var(--tertiary) 50%,
+    color-mix(in srgb, var(--tertiary), white 40%) 100%
+  );
+  --btn-shadow: inset 0px 2px 4px rgba(255, 255, 255, 0.24), inset 0px -2px 4px rgba(0, 0, 0, 0.24);
+  --btn-shadow-hover: 0px 4px 16px 8px rgba(0, 0, 0, 0.08), var(--btn-shadow);
+}
+
+:root[saved-theme="dark"] {
+  --btn-shadow-hover:
+    0px 0px 16px 8px color-mix(in srgb, var(--tertiary), transparent 60%), var(--btn-shadow);
+}
+
+.btn,
+.btn-secondary,
+.contact-form button[type="submit"],
+.lang-toggle-btn {
+  display: inline-block;
+  position: relative;
+  font-family: var(--bodyFont);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  color: #fff;
+  background: var(--btn-gradient);
+  border: none;
+  border-radius: 100px;
+  padding: 16px 32px;
+  box-shadow: var(--btn-shadow);
+  cursor: pointer;
+  transition:
+    transform 0.3s cubic-bezier(0.445, 1.65, 0.455, 1.485),
+    box-shadow 0.2s ease;
+
+  &:hover {
+    color: #fff;
+    transform: scale(1.05);
+    box-shadow: var(--btn-shadow-hover);
+  }
+
+  &:active {
+    transform: scale(0.98);
+    box-shadow: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--btn-color);
+    outline-offset: 3px;
+  }
+}
+
+// Outlined variant: transparent with a 2px brand border.
+.btn-secondary,
+.lang-toggle-btn:not(.is-active) {
+  color: var(--dark);
+  background: transparent;
+  border: 2px solid var(--btn-color);
+  padding: 14px 30px; // keeps the same outer size as the filled button
+  box-shadow: none;
+
+  &:hover {
+    color: var(--dark);
+    box-shadow: none;
+  }
+}
+
+.contact-form button[type="submit"] {
+  align-self: flex-start;
+}

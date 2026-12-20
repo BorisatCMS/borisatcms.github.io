@@ -141,21 +141,6 @@ Na de laatste correcties wordt het definitieve resultaat geëxporteerd en opgele
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
-.lang-toggle-btn {
-  font-family: var(--bodyFont);
-  font-size: 0.85rem;
-  color: var(--darkgray);
-  background: transparent;
-  border: 1px solid var(--lightgray);
-  border-radius: 999px;
-  padding: 0.35rem 1rem;
-  cursor: pointer;
-}
-.lang-toggle-btn.is-active {
-  background: var(--tertiary);
-  color: #fff;
-  border-color: var(--tertiary);
-}
 .lang-hidden-template {
   display: none;
 }

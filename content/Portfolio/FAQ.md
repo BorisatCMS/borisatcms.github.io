@@ -111,15 +111,4 @@ translationKey: faq
   border-width: 0 2px 2px 0;
   transform: translate(-50%, -50%) rotate(45deg);
 }
-.contact-form button {
-  align-self: flex-start;
-  font-family: var(--bodyFont);
-  font-weight: 600;
-  color: #fff;
-  background: var(--tertiary);
-  border: none;
-  border-radius: 999px;
-  padding: 0.6rem 1.6rem;
-  cursor: pointer;
-}
 </style>

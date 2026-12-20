@@ -34,8 +34,8 @@ const LINKS = [
       <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
         <text
           x="12"
-          y="16"
-          font-size="9"
+          y="15.5"
+          font-size="11"
           font-weight="700"
           text-anchor="middle"
           fill="currentColor"

@@ -7,16 +7,70 @@ interface CardSpec {
   href?: string
   /** Image or short video clip (.mp4/.webm) that fades in on hover/press. */
   preview?: string
+  /** Which part of the (square) preview shows in the card's wide bottom
+   *  strip, as a vertical position: "0%" = top of the picture, "50%" =
+   *  middle, "100%" = bottom. Set it so the face / key content is in view. */
+  previewFocus?: string
+  /** "contain": shrink the picture so all of it fits in the strip, instead
+   *  of cropping it. The space around it is filled with previewBackground
+   *  (e.g. the picture's own background colour). */
+  previewFit?: "cover" | "contain"
+  previewBackground?: string
+  /** Optional different picture for the dark theme (the one above is then
+   *  used in the light theme only), with its own focus/fit/background. */
+  previewDark?: string
+  previewDarkFocus?: string
+  previewDarkFit?: "cover" | "contain"
+  previewDarkBackground?: string
   /** Notification dot: shown automatically for BADGE_DAYS after the linked
    *  page last changed. `false` turns it off; a number/short text is shown
    *  inside the dot instead of a plain dot. */
   badge?: boolean | number | string
 }
 
+/** Show the preview picture/clip on top of the card on hover/press (the old
+ *  animation). Off: each card shows its picture still, fading out towards
+ *  the bottom, with no animation. Set to true to bring the hover back. */
+const HOVER_PREVIEW = false
+
 /** How long the "updated" dot stays after a page changes. */
 const BADGE_DAYS = 19
 
 const isVideo = (src: string) => /\.(mp4|webm|mov)(\?|$)/i.test(src)
+
+/** Inline style for a card's still picture (focus point, fit, background). */
+const stillStyle = (focus?: string, fit?: string, background?: string) =>
+  [
+    focus && `object-position: 50% ${focus}`,
+    fit && `object-fit: ${fit}`,
+    background && `background-color: ${background}`,
+  ]
+    .filter(Boolean)
+    .join("; ") || undefined
+
+/** The picture in the bottom half of a card: an image, or for a clip a
+ *  <video> that shows its first frame (poster) and plays while the card is
+ *  hovered or held (see the script below). */
+const stillMedia = (src: string, cls: string, style?: string) =>
+  isVideo(src) ? (
+    <video
+      class={cls}
+      src={src}
+      poster={posterOf(src)}
+      style={style}
+      muted
+      loop
+      playsinline
+      preload="auto"
+      draggable={false}
+      aria-hidden="true"
+      disablepictureinpicture
+      disableremoteplayback
+      controlslist="nodownload noremoteplayback noplaybackrate"
+    ></video>
+  ) : (
+    <img class={cls} src={src} alt="" loading="lazy" draggable={false} aria-hidden="true" style={style} />
+  )
 
 /** showreels.mp4 -> showreels-poster.webp (first frame of the clip). */
 const posterOf = (src: string) => src.replace(/\.(mp4|webm|mov)(\?.*)?$/i, "-poster.webp")
@@ -51,7 +105,21 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
         const modified = modifiedOf(card.href)
         const content = (
           <>
-            {card.preview && (
+            {!HOVER_PREVIEW &&
+              card.preview &&
+              stillMedia(
+                card.preview,
+                `card-grid-still${card.previewDark ? " theme-light-only" : ""}`,
+                stillStyle(card.previewFocus, card.previewFit, card.previewBackground),
+              )}
+            {!HOVER_PREVIEW &&
+              card.previewDark &&
+              stillMedia(
+                card.previewDark,
+                "card-grid-still theme-dark-only",
+                stillStyle(card.previewDarkFocus, card.previewDarkFit, card.previewDarkBackground),
+              )}
+            {HOVER_PREVIEW && card.preview && (
               <div class="card-grid-preview" aria-hidden="true">
                 {isVideo(card.preview) ? (
                   // preload="auto": the clip is downloaded with the page, so it
@@ -89,7 +157,7 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
             {card.subhead && <p class="card-grid-subhead">{card.subhead}</p>}
           </>
         )
-        const cls = `card-grid-item${card.preview ? " has-preview" : ""}`
+        const cls = `card-grid-item${card.preview ? (HOVER_PREVIEW ? " has-preview" : " has-still") : ""}`
         return card.href ? (
           <a class={cls} href={card.href} style={style} draggable={false}>
             {content}
@@ -151,9 +219,37 @@ async function expandCard(card, url, fromTouch) {
   // It blurs away while the card grows, leaving the card colour on screen.
   // On a phone a quick tap opens the page before the preview has faded in,
   // so there it's always carried along: the same look as with a mouse.
-  const preview = card.querySelector(".card-grid-preview");
+  // Plain cards with a still picture: carry the visible one (it fills the
+  // card while hovered or held, so the copy starts as that picture).
+  const still = [...card.querySelectorAll(".card-grid-still")].find(
+    (el) => getComputedStyle(el).display !== "none",
+  );
+  const preview =
+    card.querySelector(".card-grid-preview") || (still ? { still, isStill: true } : null);
   let mediaSrc = null;
-  if (preview && (fromTouch || parseFloat(getComputedStyle(preview).opacity) > 0.5)) {
+  if (preview && preview.isStill) {
+    const media = document.createElement("div");
+    media.className = "card-expand-media";
+    const el = preview.still;
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg && bg !== "rgba(0, 0, 0, 0)") media.style.backgroundColor = bg;
+    if (el.tagName === "VIDEO") {
+      mediaSrc = el.poster || null;
+      if (el.readyState >= 2) {
+        const canvas = document.createElement("canvas");
+        canvas.width = el.videoWidth;
+        canvas.height = el.videoHeight;
+        canvas.getContext("2d").drawImage(el, 0, 0);
+        media.appendChild(canvas);
+      } else if (mediaSrc) media.style.backgroundImage = "url(" + mediaSrc + ")";
+    } else {
+      mediaSrc = el.currentSrc || el.src;
+      media.style.backgroundImage = "url(" + mediaSrc + ")";
+      if (getComputedStyle(el).objectFit === "contain") media.style.backgroundSize = "contain";
+      media.style.backgroundRepeat = "no-repeat";
+    }
+    overlay.appendChild(media);
+  } else if (preview && (fromTouch || parseFloat(getComputedStyle(preview).opacity) > 0.5)) {
     const media = document.createElement("div");
     media.className = "card-expand-media";
     const video = preview.querySelector("video");
@@ -173,10 +269,20 @@ async function expandCard(card, url, fromTouch) {
   }
 
   // Remembered for the way back (see shrinkCard).
+  // The way back shows the card's picture, never the frame a clip happened
+  // to be on: for a clip, a fresh copy with its poster (first frame).
+  let backMedia = overlay.querySelector(".card-expand-media");
+  if (backMedia && backMedia.querySelector("canvas") && mediaSrc) {
+    const bg = backMedia.style.backgroundColor;
+    backMedia = document.createElement("div");
+    backMedia.className = "card-expand-media";
+    backMedia.style.backgroundImage = "url(" + mediaSrc + ")";
+    if (bg) backMedia.style.backgroundColor = bg;
+  }
   window.__cardExpanded = {
     path: url.pathname,
     scrollY: window.scrollY,
-    media: overlay.querySelector(".card-expand-media"),
+    media: backMedia,
   };
   storeSet(CARD_RETURN_KEY, { path: url.pathname, scrollY: window.scrollY, mediaSrc });
 
@@ -378,6 +484,9 @@ function shrinkCard() {
     (c) => new URL(c.getAttribute("href"), window.location.href).pathname === info.path,
   );
   if (!card) return;
+  // The card lands showing its picture full size (as when hovered); a
+  // moment after landing the picture slides back down to the bottom half.
+  if (card.classList.contains("has-still")) card.classList.add("is-returning");
   window.__cardExpanded = null;
   storeSet(CARD_RETURN_KEY, null);
 
@@ -387,7 +496,10 @@ function shrinkCard() {
   if (typeof info.scrollY === "number") {
     window.scrollTo({ top: info.scrollY, behavior: "instant" });
   }
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    card.classList.remove("is-returning");
+    return;
+  }
 
   // Size and position are animated frame by frame towards the card's
   // *current* spot, so it still lands exactly on the card when the page
@@ -417,7 +529,7 @@ function shrinkCard() {
   // the copy on top of it.
   setTimeout(() => {
     if (!overlay.isConnected) return; // finished normally
-    card.classList.remove("is-expand-source");
+    card.classList.remove("is-expand-source", "is-returning");
     overlay.remove();
     backdrop.remove();
     pageZoom("reset");
@@ -451,6 +563,7 @@ function shrinkCard() {
       settling = true;
       card.classList.remove("is-expand-source");
       overlay.classList.add("is-settling");
+      setTimeout(() => card.classList.remove("is-returning"), 100);
       setTimeout(() => {
         overlay.remove();
         raiseControls(false);
@@ -489,7 +602,7 @@ function setupCardPress() {
   cards.forEach((card) => {
     let startX = 0;
     let startY = 0;
-    const video = card.querySelector(".card-grid-preview video");
+    const video = card.querySelector(".card-grid-preview video, video.card-grid-still");
     const isLink = card.hasAttribute("href");
     const play = () => {
       if (isLink) hoverZoom(true, card);
@@ -560,17 +673,27 @@ function setupCardPress() {
 }
 
 document.addEventListener("nav", setupCardPress);
+
+// Titles stay on one line: a title too long for its card (e.g. "Working
+// Method") gets a smaller font, just small enough to fit.
+function fitCardTitles() {
+  document.querySelectorAll(".card-grid-item h2").forEach((h) => {
+    h.style.fontSize = "";
+    // Layout sizes (not changed by a hovered card's scale).
+    if (h.scrollWidth > h.clientWidth) {
+      const size = parseFloat(getComputedStyle(h).fontSize);
+      h.style.fontSize = Math.floor(size * (h.clientWidth / h.scrollWidth) * 10) / 10 + "px";
+    }
+  });
+}
+document.addEventListener("nav", () => {
+  fitCardTitles();
+  if (document.fonts) document.fonts.ready.then(fitCardTitles);
+});
+window.addEventListener("resize", fitCardTitles);
 `
 
 CardGrid.css = `
-/* Card shadow on hover / press (and while a clicked card grows), copied from
-   an After Effects Drop Shadow: colour black, opacity 73%, direction 280°,
-   distance 27, softness 431. AE's 280° (0° = up, clockwise) points almost
-   straight left, slightly up: 27 px at 280° = 27 px left, 5 px up. */
-:root {
-  --card-hover-shadow: -27px -5px 431px rgba(0, 0, 0, 0.73);
-}
-
 .card-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -598,8 +721,22 @@ CardGrid.css = `
   padding: 1.25rem;
   border-radius: 0.5rem;
   background-color: var(--card-color);
-  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.08) 1px, transparent 0);
-  background-size: 3px 3px;
+  /* Glow in the card's own colour — only while hovered or pressed. */
+  --card-glow-hover: 0 0 70px 12px color-mix(in srgb, var(--card-color), transparent 35%);
+  box-shadow: none;
+  /* Noise texture rebuilt from the After Effects Turbulent Noise settings:
+       Fractal Type Basic + Noise Type Soft Linear -> smooth value noise layers
+       Scale 100 (AE default) -> base feature size ~100px (frequency 0.01)
+       Complexity 12 + Sub Settings at AE defaults (Sub Influence 70%,
+         Sub Scaling 56%) -> layers each 1.78x finer and 70% as strong,
+         stacked here by hand (9 layers; finer ones are below a pixel)
+       Contrast 348    -> values stretched x3.48 around mid-grey
+       Brightness 36   -> +0.36, so the result leans light; past 0/1 clips.
+     It's greyscale, mixed into the card colour with soft-light at 18%
+     strength (the feFuncA intercept), so every card keeps its own colour. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0100' numOctaves='1' seed='1' stitchTiles='stitch' result='t0'/%3E%3CfeColorMatrix in='t0' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o0'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0179' numOctaves='1' seed='2' stitchTiles='stitch' result='t1'/%3E%3CfeColorMatrix in='t1' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o1'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0319' numOctaves='1' seed='3' stitchTiles='stitch' result='t2'/%3E%3CfeColorMatrix in='t2' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o2'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0569' numOctaves='1' seed='4' stitchTiles='stitch' result='t3'/%3E%3CfeColorMatrix in='t3' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o3'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1017' numOctaves='1' seed='5' stitchTiles='stitch' result='t4'/%3E%3CfeColorMatrix in='t4' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o4'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1816' numOctaves='1' seed='6' stitchTiles='stitch' result='t5'/%3E%3CfeColorMatrix in='t5' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o5'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.3242' numOctaves='1' seed='7' stitchTiles='stitch' result='t6'/%3E%3CfeColorMatrix in='t6' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o6'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5790' numOctaves='1' seed='8' stitchTiles='stitch' result='t7'/%3E%3CfeColorMatrix in='t7' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o7'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.0339' numOctaves='1' seed='9' stitchTiles='stitch' result='t8'/%3E%3CfeColorMatrix in='t8' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o8'/%3E%3CfeMerge result='a0'%3E%3CfeMergeNode in='o0'/%3E%3C/feMerge%3E%3CfeComposite in='a0' in2='o1' operator='arithmetic' k2='0.5882' k3='0.4118' result='a1'/%3E%3CfeComposite in='a1' in2='o2' operator='arithmetic' k2='0.7763' k3='0.2237' result='a2'/%3E%3CfeComposite in='a2' in2='o3' operator='arithmetic' k2='0.8646' k3='0.1354' result='a3'/%3E%3CfeComposite in='a3' in2='o4' operator='arithmetic' k2='0.9134' k3='0.0866' result='a4'/%3E%3CfeComposite in='a4' in2='o5' operator='arithmetic' k2='0.9429' k3='0.0571' result='a5'/%3E%3CfeComposite in='a5' in2='o6' operator='arithmetic' k2='0.9615' k3='0.0385' result='a6'/%3E%3CfeComposite in='a6' in2='o7' operator='arithmetic' k2='0.9738' k3='0.0262' result='a7'/%3E%3CfeComposite in='a7' in2='o8' operator='arithmetic' k2='0.9820' k3='0.0180' result='a8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncG type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncB type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncA type='linear' slope='0' intercept='0.18'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 512px 512px;
+  background-blend-mode: soft-light;
   color: #fff;
   text-decoration: none;
   position: relative;
@@ -611,6 +748,33 @@ CardGrid.css = `
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/* Every card shows a different part of the 512px noise tile, so no two
+   cards share the same pattern of clouds and grain. */
+.card-grid-item:nth-child(8n + 1) {
+  background-position: 0px 0px;
+}
+.card-grid-item:nth-child(8n + 2) {
+  background-position: -187px -301px;
+}
+.card-grid-item:nth-child(8n + 3) {
+  background-position: -341px -73px;
+}
+.card-grid-item:nth-child(8n + 4) {
+  background-position: -97px -419px;
+}
+.card-grid-item:nth-child(8n + 5) {
+  background-position: -263px -157px;
+}
+.card-grid-item:nth-child(8n + 6) {
+  background-position: -433px -347px;
+}
+.card-grid-item:nth-child(8n + 7) {
+  background-position: -53px -229px;
+}
+.card-grid-item:nth-child(8n + 8) {
+  background-position: -379px -461px;
 }
 
 /* Copy protection for everything inside a card too (title, text, picture,
@@ -627,9 +791,10 @@ CardGrid.css = `
    doesn't leave the card stuck in its hovered state. */
 @media (hover: hover) {
   .card-grid-item:hover {
-    transform: translateY(-10px) scale(1.2);
-    box-shadow: var(--card-hover-shadow);
-    /* At 120% the card overlaps its neighbours — keep it on top. */
+    /* 116%: just enough that the grown card barely touches its neighbours. */
+    transform: translateY(-10px) scale(1.16);
+    box-shadow: var(--card-glow-hover);
+    /* Keep the grown card on top of its neighbours. */
     z-index: 2;
   }
 }
@@ -639,7 +804,7 @@ CardGrid.css = `
    off the screen. */
 .card-grid-item.is-pressed {
   transform: translateY(-10px) scale(1.08);
-  box-shadow: var(--card-hover-shadow);
+  box-shadow: var(--card-glow-hover);
   z-index: 2;
 }
 
@@ -658,6 +823,104 @@ CardGrid.css = `
   margin: 0;
   font-size: 1.7rem;
   line-height: 1.15;
+  /* Always one line; the script shrinks a title that doesn't fit. */
+  white-space: nowrap;
+}
+
+/* A long one-line title must not widen its grid column. */
+.card-grid-item {
+  min-width: 0;
+}
+
+/* Still picture in the bottom half of the card. It reaches 0.5rem up under
+   the coloured top panel (below), so that panel's rounded bottom corners
+   show the picture around them. Bottom corners follow the card's own. */
+.card-grid-still {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 100%;
+  height: calc(50% + 0.5rem);
+  max-width: none;
+  margin: 0;
+  /* The previews are square and this strip is about twice as wide as it is
+     tall, so it shows half of each picture: which half is set per card with
+     previewFocus in the page's frontmatter (default: the middle). */
+  object-fit: cover;
+  object-position: 50% 50%;
+  /* Rounded on all four corners, at rest and while it rises. */
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+
+/* Coloured top panel (card colour + noise, copied from the card) with all
+   four corners rounded, laid over the top edge of the picture. */
+/* A card with a separate dark-theme picture shows only the one that
+   matches the current theme. */
+:root[saved-theme="dark"] .card-grid-still.theme-light-only,
+:root:not([saved-theme="dark"]) .card-grid-still.theme-dark-only {
+  display: none;
+}
+
+.card-grid-item.has-still::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50%;
+  z-index: 1;
+  background: inherit;
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+
+/* Hover (mouse) / press (finger): the picture rises from the bottom half
+   until it fills the card. It stays under the coloured panel, which
+   shrinks upwards with it, so the panel's rounded bottom corners keep
+   sitting on the picture's top edge the whole way. The title and subtitle
+   fade out as the panel shrinks. */
+.card-grid-item.has-still .card-grid-still {
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-item.has-still::before {
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-item.has-still h2,
+.card-grid-item.has-still .card-grid-subhead {
+  transition:
+    opacity 0.3s ease,
+    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .card-grid-item.has-still:hover .card-grid-still {
+    height: 100%;
+  }
+  .card-grid-item.has-still:hover::before {
+    height: 0;
+  }
+  .card-grid-item.has-still:hover h2,
+  .card-grid-item.has-still:hover .card-grid-subhead {
+    opacity: 0;
+    transform: translateY(-1.5rem);
+  }
+}
+.card-grid-item.has-still.is-pressed .card-grid-still,
+.card-grid-item.has-still.is-returning .card-grid-still {
+  height: 100%;
+}
+.card-grid-item.has-still.is-pressed::before,
+.card-grid-item.has-still.is-returning::before {
+  height: 0;
+}
+.card-grid-item.has-still.is-pressed h2,
+.card-grid-item.has-still.is-pressed .card-grid-subhead,
+.card-grid-item.has-still.is-returning h2,
+.card-grid-item.has-still.is-returning .card-grid-subhead {
+  opacity: 0;
+  transform: translateY(-1.5rem);
 }
 
 .card-grid-subhead {
@@ -716,6 +979,8 @@ CardGrid.css = `
 .card-grid-subhead {
   position: relative;
   z-index: 1;
+  /* Keeps the title readable on top of the still picture. */
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
   transition:
     filter 0.35s ease,
     opacity 0.35s ease;
@@ -824,8 +1089,6 @@ CardGrid.css = `
   background-position: center;
   overflow: hidden;
   pointer-events: none;
-  /* Same shadow as the hovered card, kept while it grows. */
-  box-shadow: var(--card-hover-shadow);
   transition:
     left 0.55s cubic-bezier(0.65, 0, 0.35, 1),
     top 0.55s cubic-bezier(0.65, 0, 0.35, 1),
