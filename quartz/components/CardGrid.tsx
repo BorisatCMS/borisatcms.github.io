@@ -651,6 +651,15 @@ document.addEventListener("nav", revealCardStills);
 // Method") gets a smaller font, just small enough to fit.
 function fitCardTitles() {
   fitCardTitlesOnly();
+  // Text box height for the hover animation: the height of its text (the
+  // same value the CSS already gives it at rest, so nothing moves).
+  document.querySelectorAll(".card-grid-item.has-still").forEach((card) => {
+    const text = card.querySelector(":scope > .card-grid-textbox .card-grid-text");
+    if (!text) return;
+    // Exact (sub-pixel) height, with a hovered card's scale taken out.
+    const scale = card.getBoundingClientRect().height / card.offsetHeight || 1;
+    card.style.setProperty("--th", text.getBoundingClientRect().height / scale + "px");
+  });
 }
 function fitCardTitlesOnly() {
   document.querySelectorAll(".card-grid-item h2").forEach((h) => {
@@ -855,20 +864,20 @@ CardGrid.css = `
   --box-gap: 0.5rem;
 }
 
-/* Text box: as tall as its text plus the card padding all round. The grid
-   row trick lets it collapse smoothly to 0 on hover (1fr -> 0fr). */
+/* Text box: as tall as its text plus the card padding all round (CSS, so
+   it's right from the first paint). The script copies that height into
+   --th, which only lets the height animate down to 0 on hover. */
 .card-grid-textbox {
   position: relative;
   z-index: 1;
   flex: none;
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.card-grid-textclip {
-  min-height: 0;
+  height: var(--th, auto);
   overflow: hidden;
   border-radius: 0.5rem;
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-textclip {
+  height: 100%;
   /* The card's colour and noise. */
   background-color: var(--card-color);
   background-image: var(--card-noise);
@@ -987,7 +996,7 @@ CardGrid.css = `
 }
 @media (hover: hover) {
   .card-grid-item.has-still:hover .card-grid-textbox {
-    grid-template-rows: 0fr;
+    height: 0;
   }
   .card-grid-item.has-still:hover .card-grid-media,
   .card-grid-item.has-still:hover .card-grid-goo-bottom {
@@ -1001,7 +1010,7 @@ CardGrid.css = `
 }
 .card-grid-item.has-still.is-pressed .card-grid-textbox,
 .card-grid-item.has-still.is-returning .card-grid-textbox {
-  grid-template-rows: 0fr;
+  height: 0;
 }
 .card-grid-item.has-still.is-pressed .card-grid-media,
 .card-grid-item.has-still.is-pressed .card-grid-goo-bottom,
