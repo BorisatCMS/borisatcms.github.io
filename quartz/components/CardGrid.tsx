@@ -107,36 +107,22 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
             .join("; ") || undefined
         const badge = card.badge
         const modified = modifiedOf(card.href)
+        const still = !HOVER_PREVIEW && !!card.preview
+        // Text box of a card with a picture. Sized by its own text, so the
+        // layout is right from the first paint (no measuring, no jump).
+        // The grid row around it collapses to 0 on hover (see CSS).
+        const textBox = (copy: boolean) => (
+          <div class="card-grid-textbox" aria-hidden={copy ? "true" : undefined}>
+            <div class="card-grid-textclip">
+              <div class="card-grid-text">
+                <h2>{card.title}</h2>
+                {card.subhead && <p class="card-grid-subhead">{card.subhead}</p>}
+              </div>
+            </div>
+          </div>
+        )
         const content = (
           <>
-            {!HOVER_PREVIEW && card.preview && (
-              // Liquid bridge: two plain shapes in the card colour (one
-              // under the text box, one under the picture), run through the
-              // "goo" filter below, so they melt together across the gap.
-              <span class="card-grid-goo" aria-hidden="true">
-                <span class="card-grid-goo-top"></span>
-                <span class="card-grid-goo-bottom"></span>
-              </span>
-            )}
-            {!HOVER_PREVIEW && card.preview && (
-              // Loading animation in the picture box while the pictures
-              // download (see .stills-waiting).
-              <span class="card-grid-loading" aria-hidden="true"></span>
-            )}
-            {!HOVER_PREVIEW &&
-              card.preview &&
-              stillMedia(
-                card.preview,
-                `card-grid-still${card.previewDark ? " theme-light-only" : ""}`,
-                stillStyle(card.previewFocus, card.previewFit, card.previewBackground),
-              )}
-            {!HOVER_PREVIEW &&
-              card.previewDark &&
-              stillMedia(
-                card.previewDark,
-                "card-grid-still theme-dark-only",
-                stillStyle(card.previewDarkFocus, card.previewDarkFit, card.previewDarkBackground),
-              )}
             {HOVER_PREVIEW && card.preview && (
               <div class="card-grid-preview" aria-hidden="true">
                 {isVideo(card.preview) ? (
@@ -171,8 +157,42 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
                 {badge === undefined || badge === true ? "" : String(badge)}
               </span>
             )}
-            <h2>{card.title}</h2>
-            {card.subhead && <p class="card-grid-subhead">{card.subhead}</p>}
+            {still ? (
+              <>
+                {/* Liquid bridge: a copy of the two boxes in plain card colour
+                    (the text copy is invisible but gives the same size), run
+                    through the "goo" filter so they melt together. */}
+                <div class="card-grid-goo" aria-hidden="true">
+                  {textBox(true)}
+                  <div class="card-grid-goo-bottom"></div>
+                </div>
+                {textBox(false)}
+                <div class="card-grid-media">
+                  {/* Loading animation while the pictures download. */}
+                  <span class="card-grid-loading" aria-hidden="true"></span>
+                  {stillMedia(
+                    card.preview!,
+                    `card-grid-still${card.previewDark ? " theme-light-only" : ""}`,
+                    stillStyle(card.previewFocus, card.previewFit, card.previewBackground),
+                  )}
+                  {card.previewDark &&
+                    stillMedia(
+                      card.previewDark,
+                      "card-grid-still theme-dark-only",
+                      stillStyle(
+                        card.previewDarkFocus,
+                        card.previewDarkFit,
+                        card.previewDarkBackground,
+                      ),
+                    )}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>{card.title}</h2>
+                {card.subhead && <p class="card-grid-subhead">{card.subhead}</p>}
+              </>
+            )}
           </>
         )
         const cls = `card-grid-item${card.preview ? (HOVER_PREVIEW ? " has-preview" : " has-still") : ""}`
@@ -631,19 +651,6 @@ document.addEventListener("nav", revealCardStills);
 // Method") gets a smaller font, just small enough to fit.
 function fitCardTitles() {
   fitCardTitlesOnly();
-  // The coloured panel ends one card padding below the subtext; the
-  // picture fills the rest of the card. Layout sizes, not scaled ones.
-  document.querySelectorAll(".card-grid-item.has-still").forEach((card) => {
-    const sub = card.querySelector(".card-grid-subhead") || card.querySelector("h2");
-    if (!sub) return;
-    const pad = parseFloat(getComputedStyle(card).paddingTop);
-    // Applied without transition: the cards must open already in place,
-    // not slide from half height to their size when the site loads.
-    card.classList.add("card-panel-instant");
-    card.style.setProperty("--panel-h", sub.offsetTop + sub.offsetHeight + pad + "px");
-    card.getBoundingClientRect();
-    requestAnimationFrame(() => card.classList.remove("card-panel-instant"));
-  });
 }
 function fitCardTitlesOnly() {
   document.querySelectorAll(".card-grid-item h2").forEach((h) => {
@@ -721,28 +728,36 @@ CardGrid.css = `
 /* Every card shows a different part of the 512px noise tile, so no two
    cards share the same pattern of clouds and grain. */
 .card-grid-item:nth-child(8n + 1) {
-  background-position: 0px 0px;
+  --noise-pos: 0px 0px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 2) {
-  background-position: -187px -301px;
+  --noise-pos: -187px -301px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 3) {
-  background-position: -341px -73px;
+  --noise-pos: -341px -73px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 4) {
-  background-position: -97px -419px;
+  --noise-pos: -97px -419px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 5) {
-  background-position: -263px -157px;
+  --noise-pos: -263px -157px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 6) {
-  background-position: -433px -347px;
+  --noise-pos: -433px -347px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 7) {
-  background-position: -53px -229px;
+  --noise-pos: -53px -229px;
+  background-position: var(--noise-pos);
 }
 .card-grid-item:nth-child(8n + 8) {
-  background-position: -379px -461px;
+  --noise-pos: -379px -461px;
+  background-position: var(--noise-pos);
 }
 
 /* Copy protection for everything inside a card too (title, text, picture,
@@ -793,41 +808,36 @@ CardGrid.css = `
   white-space: nowrap;
 }
 
-.card-grid-item.card-panel-instant::before,
-.card-grid-item.card-panel-instant .card-grid-still {
-  transition: none !important;
-}
-
 /* A long one-line title must not widen its grid column. */
 .card-grid-item {
   min-width: 0;
 }
 
-/* Still picture in the bottom half of the card. It reaches 0.5rem up under
-   the coloured top panel (below), so that panel's rounded bottom corners
-   show the picture around them. Bottom corners follow the card's own. */
+/* Picture box: fills the card below the text box, with a small gap. */
+.card-grid-media {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: var(--box-gap);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  z-index: 0;
+  transition: margin-top 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
 .card-grid-still {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
+  inset: 0;
   width: 100%;
-  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
+  height: 100%;
   max-width: none;
   margin: 0;
-  /* The previews are square and this strip is about twice as wide as it is
-     tall, so it shows half of each picture: which half is set per card with
-     previewFocus in the page's frontmatter (default: the middle). */
+  /* Which part of the picture shows is set per card with previewFocus in
+     the page's frontmatter (default: the middle). */
   object-fit: cover;
   object-position: 50% 50%;
-  /* Rounded on all four corners, at rest and while it rises. */
-  border-radius: 0.5rem;
   pointer-events: none;
 }
 
-/* Coloured top panel (card colour + noise, copied from the card) with all
-   four corners rounded, laid over the top edge of the picture. */
 /* A card with a separate dark-theme picture shows only the one that
    matches the current theme. */
 :root[saved-theme="dark"] .card-grid-still.theme-light-only,
@@ -838,8 +848,41 @@ CardGrid.css = `
 .card-grid-item.has-still {
   background-color: transparent;
   background-image: none;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
   /* Space between the text box and the picture box. */
   --box-gap: 0.5rem;
+}
+
+/* Text box: as tall as its text plus the card padding all round. The grid
+   row trick lets it collapse smoothly to 0 on hover (1fr -> 0fr). */
+.card-grid-textbox {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-textclip {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  /* The card's colour and noise. */
+  background-color: var(--card-color);
+  background-image: var(--card-noise);
+  background-size: 512px 512px;
+  background-position: var(--noise-pos, 0 0);
+  background-blend-mode: soft-light;
+}
+.card-grid-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  text-align: center;
 }
 
 /* Waiting for every picture to download: pictures hidden; the picture
@@ -850,12 +893,7 @@ CardGrid.css = `
 }
 .card-grid-loading {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
-  z-index: 0;
-  border-radius: 0.5rem;
+  inset: 0;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.4s ease;
@@ -888,8 +926,7 @@ CardGrid.css = `
 }
 /* All downloaded: they rise into place and fade in, one card after the
    other. */
-.card-grid.stills-in .card-grid-still,
-.card-grid.stills-in .card-grid-goo-bottom {
+.card-grid.stills-in .card-grid-still {
   animation: card-still-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: calc(var(--card-i, 0) * 70ms);
 }
@@ -904,8 +941,7 @@ CardGrid.css = `
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card-grid.stills-in .card-grid-still,
-  .card-grid.stills-in .card-grid-goo-bottom {
+  .card-grid.stills-in .card-grid-still {
     animation: none;
   }
 }
@@ -920,78 +956,29 @@ CardGrid.css = `
   position: absolute;
   inset: 0;
   z-index: 0;
+  display: flex;
+  flex-direction: column;
   filter: url(#card-goo);
   pointer-events: none;
 }
-.card-grid-goo > span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background-color: var(--card-color);
-  border-radius: 0.5rem;
+/* Plain card colour, no noise; the text copy inside is invisible. */
+.card-grid-goo .card-grid-textclip,
+.card-grid-goo-bottom {
+  background: var(--card-color);
 }
-.card-grid-goo-top {
-  top: 0;
-  height: var(--panel-h, 50%);
-  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+.card-grid-goo .card-grid-text {
+  visibility: hidden;
 }
 .card-grid-goo-bottom {
-  bottom: 0;
-  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
-  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.card-grid-item.card-panel-instant .card-grid-goo > span {
-  transition: none !important;
-}
-@media (hover: hover) {
-  .card-grid-item.has-still:hover .card-grid-goo-top {
-    height: 0;
-  }
-  .card-grid-item.has-still:hover .card-grid-goo-bottom {
-    height: 100%;
-  }
-}
-.card-grid-item.has-still.is-pressed .card-grid-goo-top,
-.card-grid-item.has-still.is-returning .card-grid-goo-top {
-  height: 0;
-}
-.card-grid-item.has-still.is-pressed .card-grid-goo-bottom,
-.card-grid-item.has-still.is-returning .card-grid-goo-bottom {
-  height: 100%;
-}
-
-.card-grid-item.has-still::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  /* Ends one card padding (1.25rem) below the subtext — the same space as
-     above the title and at the sides (set by the script). */
-  height: var(--panel-h, 50%);
-  z-index: 1;
-  /* The card's colour and noise live on this panel; the card itself is
-     see-through, so text and picture read as two separate boxes. */
-  background-color: var(--card-color);
-  background-image: var(--card-noise);
-  background-size: inherit;
-  background-position: inherit;
-  background-blend-mode: inherit;
+  flex: 1 1 0;
+  margin-top: var(--box-gap);
   border-radius: 0.5rem;
-  pointer-events: none;
+  transition: margin-top 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Hover (mouse) / press (finger): the picture rises from the bottom half
-   until it fills the card. It stays under the coloured panel, which
-   shrinks upwards with it, so the panel's rounded bottom corners keep
-   sitting on the picture's top edge the whole way. The title and subtitle
-   fade out as the panel shrinks. */
-.card-grid-item.has-still .card-grid-still {
-  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.card-grid-item.has-still::before {
-  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
+/* Hover (mouse) / press (finger): the text box collapses upwards and the
+   picture box rises with it until it fills the card. Both keep their
+   rounded corners the whole way; the title and subtitle fade out. */
 .card-grid-item.has-still h2,
 .card-grid-item.has-still .card-grid-subhead {
   transition:
@@ -999,11 +986,12 @@ CardGrid.css = `
     transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (hover: hover) {
-  .card-grid-item.has-still:hover .card-grid-still {
-    height: 100%;
+  .card-grid-item.has-still:hover .card-grid-textbox {
+    grid-template-rows: 0fr;
   }
-  .card-grid-item.has-still:hover::before {
-    height: 0;
+  .card-grid-item.has-still:hover .card-grid-media,
+  .card-grid-item.has-still:hover .card-grid-goo-bottom {
+    margin-top: 0;
   }
   .card-grid-item.has-still:hover h2,
   .card-grid-item.has-still:hover .card-grid-subhead {
@@ -1011,13 +999,15 @@ CardGrid.css = `
     transform: translateY(-1.5rem);
   }
 }
-.card-grid-item.has-still.is-pressed .card-grid-still,
-.card-grid-item.has-still.is-returning .card-grid-still {
-  height: 100%;
+.card-grid-item.has-still.is-pressed .card-grid-textbox,
+.card-grid-item.has-still.is-returning .card-grid-textbox {
+  grid-template-rows: 0fr;
 }
-.card-grid-item.has-still.is-pressed::before,
-.card-grid-item.has-still.is-returning::before {
-  height: 0;
+.card-grid-item.has-still.is-pressed .card-grid-media,
+.card-grid-item.has-still.is-pressed .card-grid-goo-bottom,
+.card-grid-item.has-still.is-returning .card-grid-media,
+.card-grid-item.has-still.is-returning .card-grid-goo-bottom {
+  margin-top: 0;
 }
 .card-grid-item.has-still.is-pressed h2,
 .card-grid-item.has-still.is-pressed .card-grid-subhead,
