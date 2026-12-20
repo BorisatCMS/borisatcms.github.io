@@ -296,7 +296,6 @@ async function expandCard(card, url, fromTouch) {
   overlay.getBoundingClientRect(); // start from the card's size
   overlay.classList.add("is-open");
   backdrop.classList.add("is-open");
-  pageZoom("out", card);
 
   const grown = new Promise((r) => {
     overlay.addEventListener("transitionend", r, { once: true });
@@ -307,7 +306,6 @@ async function expandCard(card, url, fromTouch) {
     if (window.spaNavigate) await window.spaNavigate(url);
     else window.location.assign(url);
   } finally {
-    pageZoom("reset"); // the new page shows at full size
     overlay.classList.add("is-leaving");
     backdrop.classList.remove("is-open");
     setTimeout(() => {
@@ -331,115 +329,6 @@ const CARD_ANIM_KEEP = "#quartz-body > .left.sidebar, #quartz-body > .language-s
 // Lifts those controls above the blur layer and the moving card.
 function raiseControls(on) {
   document.documentElement.classList.toggle("card-anim", on);
-}
-
-// Every part of the page except the controls above. (Scaling <body> as a
-// whole would shrink them too, since they live inside it.)
-function zoomTargets() {
-  const keep = [...document.querySelectorAll(CARD_ANIM_KEEP)];
-  const out = [];
-  const walk = (el) => {
-    for (const child of el.children) {
-      if (child.tagName === "SCRIPT" || keep.includes(child)) continue;
-      if (keep.some((k) => child.contains(k))) walk(child);
-      else out.push(child);
-    }
-  };
-  walk(document.body);
-  return out;
-}
-
-// --- Anchor point of the page zooms: the middle of the card ---------------
-// Each page part gets the same screen point as its transform-origin, so the
-// parts zoom together as one page, towards / away from that card.
-
-// Where an element would be without its current zoom (it may be partly
-// zoomed when the mouse moves from one card to the next).
-function unzoomedTopLeft(el) {
-  const r = el.getBoundingClientRect();
-  const t = getComputedStyle(el).transform;
-  if (t === "none") return { left: r.left, top: r.top };
-  const s = parseFloat(t.slice(7)); // matrix(s, 0, 0, s, 0, 0)
-  const [ox, oy] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
-  return { left: r.left - ox * (1 - s), top: r.top - oy * (1 - s) };
-}
-
-// Middle of the card on screen, as it would be without the page zoom.
-function cardMiddle(card) {
-  const c = card.getBoundingClientRect();
-  let x = c.left + c.width / 2;
-  let y = c.top + c.height / 2;
-  const part = zoomTargets().find((el) => el.contains(card));
-  const t = part && getComputedStyle(part).transform;
-  if (t && t !== "none") {
-    const s = parseFloat(t.slice(7));
-    const u = unzoomedTopLeft(part);
-    const [ox, oy] = getComputedStyle(part).transformOrigin.split(" ").map(parseFloat);
-    x = u.left + ox + (x - u.left - ox) / s;
-    y = u.top + oy + (y - u.top - oy) / s;
-  }
-  return { x, y };
-}
-
-function anchorPageAt(point, cls) {
-  zoomTargets().forEach((el) => {
-    const u = unzoomedTopLeft(el);
-    el.style.transformOrigin = point.x - u.left + "px " + (point.y - u.top) + "px";
-    el.classList.add(cls);
-  });
-}
-
-// While a card is hovered (or held on a phone) the website around it zooms
-// in slightly, towards the middle of that card; it zooms back out when you
-// leave the card. The buttons stay untouched (see zoomTargets).
-function hoverZoom(on, card) {
-  // While a card grows to full screen or shrinks back, the anchor point stays
-  // on that card, wherever the mouse goes.
-  if (window.__cardAnimating) return;
-  const root = document.documentElement;
-  if (on) {
-    anchorPageAt(cardMiddle(card), "card-hover-target");
-    root.classList.add("card-hover");
-  } else {
-    root.classList.remove("card-hover");
-  }
-}
-
-// The website behind the card shrinks back a little while the card grows
-// (and grows back on the way home), around the middle of that card.
-//   "out"   animate to small      "in"   jump to small, then animate to full
-//   "reset" jump to full size
-function pageZoom(mode, card) {
-  const root = document.documentElement;
-  const done = () => {
-    root.classList.remove("card-zoom", "is-shrunk", "card-zoom-instant");
-    document.querySelectorAll(".card-zoom-target").forEach((el) => {
-      el.classList.remove("card-zoom-target");
-      if (!el.classList.contains("card-hover-target")) el.style.transformOrigin = "";
-    });
-  };
-  if (mode === "reset") return done();
-
-  anchorPageAt(
-    card ? cardMiddle(card) : { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-    "card-zoom-target",
-  );
-
-  if (mode === "out") {
-    root.classList.add("card-zoom");
-    document.body.getBoundingClientRect();
-    root.classList.add("is-shrunk");
-    return;
-  }
-  // "in"
-  root.classList.add("card-zoom-instant", "card-zoom", "is-shrunk");
-  document.body.getBoundingClientRect();
-  root.classList.remove("card-zoom-instant");
-  document.body.getBoundingClientRect();
-  root.classList.remove("is-shrunk");
-  setTimeout(() => {
-    if (!root.classList.contains("is-shrunk")) done();
-  }, 800);
 }
 
 // Full-screen layer under the growing card that blurs the website behind it
@@ -520,7 +409,6 @@ function shrinkCard() {
   window.__cardAnimating = true;
   raiseControls(true);
   const backdrop = makeBackdrop(true);
-  pageZoom("in", card);
   document.documentElement.appendChild(overlay);
   // Hidden until the copy lands on it, so the card isn't seen twice.
   card.classList.add("is-expand-source");
@@ -532,7 +420,6 @@ function shrinkCard() {
     card.classList.remove("is-expand-source", "is-returning");
     overlay.remove();
     backdrop.remove();
-    pageZoom("reset");
     raiseControls(false);
     window.__cardAnimating = false;
   }, 1500);
@@ -577,9 +464,6 @@ function shrinkCard() {
 document.addEventListener("nav", shrinkCard);
 
 function setupCardPress() {
-  // A new page: no card is hovered any more (mouseleave never fires for a
-  // card that was clicked away).
-  document.documentElement.classList.remove("card-hover");
   // No card should ever be left hidden by an animation that got cut off.
   if (!window.__cardAnimating) {
     document.querySelectorAll(".is-expand-source").forEach((c) => c.classList.remove("is-expand-source"));
@@ -605,11 +489,9 @@ function setupCardPress() {
     const video = card.querySelector(".card-grid-preview video, video.card-grid-still");
     const isLink = card.hasAttribute("href");
     const play = () => {
-      if (isLink) hoverZoom(true, card);
       if (video) video.play().catch(() => {});
     };
     const pause = () => {
-      if (isLink) hoverZoom(false);
       if (video) video.pause();
     };
     let lastTouch = 0;
@@ -737,8 +619,6 @@ CardGrid.css = `
   padding: 1.25rem;
   border-radius: 0.5rem;
   background-color: var(--card-color);
-  /* Glow in the card's own colour — only while hovered or pressed. */
-  --card-glow-hover: 0 0 70px 12px color-mix(in srgb, var(--card-color), transparent 35%);
   box-shadow: none;
   /* Noise texture rebuilt from the After Effects Turbulent Noise settings:
        Fractal Type Basic + Noise Type Soft Linear -> smooth value noise layers
@@ -809,7 +689,6 @@ CardGrid.css = `
   .card-grid-item:hover {
     /* 116%: just enough that the grown card barely touches its neighbours. */
     transform: translateY(-10px) scale(1.16);
-    box-shadow: var(--card-glow-hover);
     /* Keep the grown card on top of its neighbours. */
     z-index: 2;
   }
@@ -820,7 +699,6 @@ CardGrid.css = `
    off the screen. */
 .card-grid-item.is-pressed {
   transform: translateY(-10px) scale(1.08);
-  box-shadow: var(--card-glow-hover);
   z-index: 2;
 }
 
@@ -1162,31 +1040,6 @@ CardGrid.css = `
    space it takes stays, so nothing else in the grid moves. */
 .card-grid-item.is-expand-source {
   visibility: hidden;
-}
-
-/* The website shrinking back behind the growing card (see pageZoom). */
-/* Slight zoom-in of the website while a card is hovered / held (see
-   hoverZoom). Comes before the click rules below so those win. */
-.card-hover-target {
-  /* transform-origin too: moving from one card to the next, the anchor point
-     glides over to the new card instead of jumping there. */
-  transition:
-    transform 0.5s ease,
-    transform-origin 0.5s ease;
-}
-html.card-hover .card-hover-target {
-  transform: scale(1.02);
-}
-
-html.card-zoom .card-zoom-target {
-  /* Bounce: overshoots a little, then settles. */
-  transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-html.card-zoom.is-shrunk .card-zoom-target {
-  transform: scale(0.92);
-}
-html.card-zoom-instant .card-zoom-target {
-  transition: none !important;
 }
 
 /* Search, dark/light mode and language buttons stay on top of the blur and
