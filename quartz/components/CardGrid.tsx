@@ -677,6 +677,17 @@ document.addEventListener("nav", setupCardPress);
 // Titles stay on one line: a title too long for its card (e.g. "Working
 // Method") gets a smaller font, just small enough to fit.
 function fitCardTitles() {
+  fitCardTitlesOnly();
+  // The coloured panel ends one card padding below the subtext; the
+  // picture fills the rest of the card. Layout sizes, not scaled ones.
+  document.querySelectorAll(".card-grid-item.has-still").forEach((card) => {
+    const sub = card.querySelector(".card-grid-subhead") || card.querySelector("h2");
+    if (!sub) return;
+    const pad = parseFloat(getComputedStyle(card).paddingTop);
+    card.style.setProperty("--panel-h", sub.offsetTop + sub.offsetHeight + pad + "px");
+  });
+}
+function fitCardTitlesOnly() {
   document.querySelectorAll(".card-grid-item h2").forEach((h) => {
     h.style.fontSize = "";
     // Layout sizes (not changed by a hovered card's scale).
@@ -842,7 +853,7 @@ CardGrid.css = `
   bottom: 0;
   z-index: 0;
   width: 100%;
-  height: calc(50% + 0.5rem);
+  height: calc(100% - var(--panel-h, 50%) + 0.5rem);
   max-width: none;
   margin: 0;
   /* The previews are square and this strip is about twice as wide as it is
@@ -870,7 +881,9 @@ CardGrid.css = `
   left: 0;
   right: 0;
   top: 0;
-  height: 50%;
+  /* Ends one card padding (1.25rem) below the subtext — the same space as
+     above the title and at the sides (set by the script). */
+  height: var(--panel-h, 50%);
   z-index: 1;
   background: inherit;
   border-radius: 0.5rem;
