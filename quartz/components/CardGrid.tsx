@@ -684,7 +684,12 @@ function fitCardTitles() {
     const sub = card.querySelector(".card-grid-subhead") || card.querySelector("h2");
     if (!sub) return;
     const pad = parseFloat(getComputedStyle(card).paddingTop);
+    // Applied without transition: the cards must open already in place,
+    // not slide from half height to their size when the site loads.
+    card.classList.add("card-panel-instant");
     card.style.setProperty("--panel-h", sub.offsetTop + sub.offsetHeight + pad + "px");
+    card.getBoundingClientRect();
+    requestAnimationFrame(() => card.classList.remove("card-panel-instant"));
   });
 }
 function fitCardTitlesOnly() {
@@ -836,6 +841,11 @@ CardGrid.css = `
   line-height: 1.15;
   /* Always one line; the script shrinks a title that doesn't fit. */
   white-space: nowrap;
+}
+
+.card-grid-item.card-panel-instant::before,
+.card-grid-item.card-panel-instant .card-grid-still {
+  transition: none !important;
 }
 
 /* A long one-line title must not widen its grid column. */
