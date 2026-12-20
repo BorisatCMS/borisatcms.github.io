@@ -13,7 +13,7 @@ configuration:
     - templates
     - .obsidian
   tickerItems:
-    - Borys Popov
+    - Boris Popov
     - Adobe & Davinci Resolve
     - Camera/Motion/Sound, Сombi-Possible ● 
   theme:

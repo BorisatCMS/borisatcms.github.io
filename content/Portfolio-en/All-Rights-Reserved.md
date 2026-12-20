@@ -39,7 +39,7 @@ The work was already protected by copyright. The notice simply communicates that
 
 You may also see the following notice on this website:
 
-**© 2026 Borys Popov — All Rights Reserved**
+**© 2026 Boris Popov — All Rights Reserved**
 
 The **© symbol** stands for copyright.
 
@@ -47,7 +47,7 @@ The notice identifies:
 
 - **©** — copyright;
 - **2026** — the year indicated for the copyright notice;
-- **Borys Popov** — the person or rights holder associated with the work;
+- **Boris Popov** — the person or rights holder associated with the work;
 - **All Rights Reserved** — the rights are retained by the rights holder.
 
 ## Does "All Rights Reserved" mean that nobody can ever use my work?

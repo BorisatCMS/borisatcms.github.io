@@ -39,7 +39,7 @@ Het werk was al beschermd door auteursrecht. De kennisgeving communiceert simpel
 
 Mogelijk ziet u ook de volgende kennisgeving op deze website:
 
-**© 2026 Borys Popov — Alle rechten voorbehouden**
+**© 2026 Boris Popov — Alle rechten voorbehouden**
 
 Het **©-teken** staat voor auteursrecht.
 
@@ -47,7 +47,7 @@ De kennisgeving geeft aan:
 
 - **©** — auteursrecht;
 - **2026** — het jaar dat bij de auteursrechtkennisgeving vermeld wordt;
-- **Borys Popov** — de persoon of rechthebbende die aan het werk verbonden is;
+- **Boris Popov** — de persoon of rechthebbende die aan het werk verbonden is;
 - **Alle rechten voorbehouden** — de rechten worden behouden door de rechthebbende.
 
 ## Betekent "alle rechten voorbehouden" dat niemand ooit mijn werk mag gebruiken?
