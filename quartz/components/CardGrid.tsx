@@ -69,7 +69,7 @@ const stillMedia = (src: string, cls: string, style?: string) =>
       controlslist="nodownload noremoteplayback noplaybackrate"
     ></video>
   ) : (
-    <img class={cls} src={src} alt="" loading="lazy" draggable={false} aria-hidden="true" style={style} />
+    <img class={cls} src={src} alt="" draggable={false} aria-hidden="true" style={style} />
   )
 
 /** showreels.mp4 -> showreels-poster.webp (first frame of the clip). */
@@ -98,13 +98,26 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
   }
 
   return (
-    <div class="card-grid">
-      {cards.map((card) => {
-        const style = card.color ? `--card-color: ${card.color}` : undefined
+    // Pictures stay hidden until all of them have downloaded (see the script).
+    <div class={`card-grid${!HOVER_PREVIEW && cards.some((c) => c.preview) ? " stills-waiting" : ""}`}>
+      {cards.map((card, index) => {
+        const style =
+          [card.color && `--card-color: ${card.color}`, `--card-i: ${index}`]
+            .filter(Boolean)
+            .join("; ") || undefined
         const badge = card.badge
         const modified = modifiedOf(card.href)
         const content = (
           <>
+            {!HOVER_PREVIEW && card.preview && (
+              // Liquid bridge: two plain shapes in the card colour (one
+              // under the text box, one under the picture), run through the
+              // "goo" filter below, so they melt together across the gap.
+              <span class="card-grid-goo" aria-hidden="true">
+                <span class="card-grid-goo-top"></span>
+                <span class="card-grid-goo-bottom"></span>
+              </span>
+            )}
             {!HOVER_PREVIEW &&
               card.preview &&
               stillMedia(
@@ -168,6 +181,18 @@ const CardGrid: QuartzComponent = ({ fileData, allFiles }: QuartzComponentProps)
           </div>
         )
       })}
+      {/* Gooey filter (last, so the cards' nth-child stays as it was): blur, then a hard alpha threshold, so shapes that are
+          close together flow into each other like liquid. */}
+      <svg class="card-grid-goo-defs" width="0" height="0" aria-hidden="true">
+        <filter id="card-goo" x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+          <feColorMatrix
+            in="blur"
+            mode="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"
+          />
+        </filter>
+      </svg>
     </div>
   )
 }
@@ -209,7 +234,7 @@ async function expandCard(card, url, fromTouch) {
 
   const overlay = document.createElement("div");
   overlay.className = "card-expand-overlay";
-  overlay.style.backgroundColor = cs.backgroundColor;
+  overlay.style.backgroundColor = cardColor(card);
   overlay.style.left = rect.left + "px";
   overlay.style.top = rect.top + "px";
   overlay.style.width = rect.width + "px";
@@ -331,6 +356,15 @@ function raiseControls(on) {
   document.documentElement.classList.toggle("card-anim", on);
 }
 
+// The card's colour (a card with a picture is see-through itself; its
+// colour is on the text panel).
+function cardColor(card) {
+  const cs = getComputedStyle(card);
+  const bg = cs.backgroundColor;
+  if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") return bg;
+  return cs.getPropertyValue("--card-color").trim() || bg;
+}
+
 // Full-screen layer under the growing card that blurs the website behind it
 // (.is-open = blurred). Fades the blur in/out with a CSS transition.
 function makeBackdrop(open) {
@@ -396,7 +430,7 @@ function shrinkCard() {
   // Colour, corners and the picture still use the CSS transitions.
   const overlay = document.createElement("div");
   overlay.className = "card-expand-overlay is-open is-shrinking";
-  overlay.style.backgroundColor = getComputedStyle(card).backgroundColor;
+  overlay.style.backgroundColor = cardColor(card);
   if (info.media) overlay.appendChild(info.media);
   const place = (l, t, w, h) => {
     overlay.style.left = l + "px";
@@ -556,6 +590,38 @@ function setupCardPress() {
 
 document.addEventListener("nav", setupCardPress);
 
+// Card pictures appear only once every picture of the grid has downloaded,
+// all together with a soft rise-and-fade. Already in the browser's cache
+// (e.g. coming back to the homepage) they're simply there, no animation.
+function revealCardStills() {
+  document.querySelectorAll(".card-grid.stills-waiting").forEach((grid) => {
+    const urls = [...grid.querySelectorAll(".card-grid-still")]
+      .filter((el) => getComputedStyle(el).display !== "none")
+      .map((el) => (el.tagName === "VIDEO" ? el.poster : el.currentSrc || el.src))
+      .filter(Boolean);
+    let cached = true;
+    const loads = urls.map((url) => {
+      const img = new Image();
+      img.src = url;
+      if (img.complete) return Promise.resolve();
+      cached = false;
+      return new Promise((done) => {
+        img.onload = img.onerror = () => done();
+      });
+    });
+    const show = (animate) => {
+      if (!grid.classList.contains("stills-waiting")) return;
+      if (animate) grid.classList.add("stills-in");
+      grid.classList.remove("stills-waiting");
+      if (animate) setTimeout(() => grid.classList.remove("stills-in"), 1600);
+    };
+    if (cached) return show(false);
+    Promise.all(loads).then(() => show(true));
+    setTimeout(() => show(true), 8000); // never wait forever on a slow file
+  });
+}
+document.addEventListener("nav", revealCardStills);
+
 // Titles stay on one line: a title too long for its card (e.g. "Working
 // Method") gets a smaller font, just small enough to fit.
 function fitCardTitles() {
@@ -630,7 +696,8 @@ CardGrid.css = `
        Brightness 36   -> +0.36, so the result leans light; past 0/1 clips.
      It's greyscale, mixed into the card colour with soft-light at 18%
      strength (the feFuncA intercept), so every card keeps its own colour. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0100' numOctaves='1' seed='1' stitchTiles='stitch' result='t0'/%3E%3CfeColorMatrix in='t0' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o0'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0179' numOctaves='1' seed='2' stitchTiles='stitch' result='t1'/%3E%3CfeColorMatrix in='t1' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o1'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0319' numOctaves='1' seed='3' stitchTiles='stitch' result='t2'/%3E%3CfeColorMatrix in='t2' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o2'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0569' numOctaves='1' seed='4' stitchTiles='stitch' result='t3'/%3E%3CfeColorMatrix in='t3' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o3'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1017' numOctaves='1' seed='5' stitchTiles='stitch' result='t4'/%3E%3CfeColorMatrix in='t4' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o4'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1816' numOctaves='1' seed='6' stitchTiles='stitch' result='t5'/%3E%3CfeColorMatrix in='t5' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o5'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.3242' numOctaves='1' seed='7' stitchTiles='stitch' result='t6'/%3E%3CfeColorMatrix in='t6' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o6'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5790' numOctaves='1' seed='8' stitchTiles='stitch' result='t7'/%3E%3CfeColorMatrix in='t7' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o7'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.0339' numOctaves='1' seed='9' stitchTiles='stitch' result='t8'/%3E%3CfeColorMatrix in='t8' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o8'/%3E%3CfeMerge result='a0'%3E%3CfeMergeNode in='o0'/%3E%3C/feMerge%3E%3CfeComposite in='a0' in2='o1' operator='arithmetic' k2='0.5882' k3='0.4118' result='a1'/%3E%3CfeComposite in='a1' in2='o2' operator='arithmetic' k2='0.7763' k3='0.2237' result='a2'/%3E%3CfeComposite in='a2' in2='o3' operator='arithmetic' k2='0.8646' k3='0.1354' result='a3'/%3E%3CfeComposite in='a3' in2='o4' operator='arithmetic' k2='0.9134' k3='0.0866' result='a4'/%3E%3CfeComposite in='a4' in2='o5' operator='arithmetic' k2='0.9429' k3='0.0571' result='a5'/%3E%3CfeComposite in='a5' in2='o6' operator='arithmetic' k2='0.9615' k3='0.0385' result='a6'/%3E%3CfeComposite in='a6' in2='o7' operator='arithmetic' k2='0.9738' k3='0.0262' result='a7'/%3E%3CfeComposite in='a7' in2='o8' operator='arithmetic' k2='0.9820' k3='0.0180' result='a8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncG type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncB type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncA type='linear' slope='0' intercept='0.18'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --card-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0100' numOctaves='1' seed='1' stitchTiles='stitch' result='t0'/%3E%3CfeColorMatrix in='t0' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o0'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0179' numOctaves='1' seed='2' stitchTiles='stitch' result='t1'/%3E%3CfeColorMatrix in='t1' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o1'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0319' numOctaves='1' seed='3' stitchTiles='stitch' result='t2'/%3E%3CfeColorMatrix in='t2' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o2'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0569' numOctaves='1' seed='4' stitchTiles='stitch' result='t3'/%3E%3CfeColorMatrix in='t3' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o3'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1017' numOctaves='1' seed='5' stitchTiles='stitch' result='t4'/%3E%3CfeColorMatrix in='t4' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o4'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1816' numOctaves='1' seed='6' stitchTiles='stitch' result='t5'/%3E%3CfeColorMatrix in='t5' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o5'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.3242' numOctaves='1' seed='7' stitchTiles='stitch' result='t6'/%3E%3CfeColorMatrix in='t6' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o6'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5790' numOctaves='1' seed='8' stitchTiles='stitch' result='t7'/%3E%3CfeColorMatrix in='t7' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o7'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.0339' numOctaves='1' seed='9' stitchTiles='stitch' result='t8'/%3E%3CfeColorMatrix in='t8' type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1' result='o8'/%3E%3CfeMerge result='a0'%3E%3CfeMergeNode in='o0'/%3E%3C/feMerge%3E%3CfeComposite in='a0' in2='o1' operator='arithmetic' k2='0.5882' k3='0.4118' result='a1'/%3E%3CfeComposite in='a1' in2='o2' operator='arithmetic' k2='0.7763' k3='0.2237' result='a2'/%3E%3CfeComposite in='a2' in2='o3' operator='arithmetic' k2='0.8646' k3='0.1354' result='a3'/%3E%3CfeComposite in='a3' in2='o4' operator='arithmetic' k2='0.9134' k3='0.0866' result='a4'/%3E%3CfeComposite in='a4' in2='o5' operator='arithmetic' k2='0.9429' k3='0.0571' result='a5'/%3E%3CfeComposite in='a5' in2='o6' operator='arithmetic' k2='0.9615' k3='0.0385' result='a6'/%3E%3CfeComposite in='a6' in2='o7' operator='arithmetic' k2='0.9738' k3='0.0262' result='a7'/%3E%3CfeComposite in='a7' in2='o8' operator='arithmetic' k2='0.9820' k3='0.0180' result='a8'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncG type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncB type='linear' slope='7.956' intercept='-3.118'/%3E%3CfeFuncA type='linear' slope='0' intercept='0.18'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: var(--card-noise);
   background-size: 512px 512px;
   background-blend-mode: soft-light;
   color: #fff;
@@ -741,7 +808,7 @@ CardGrid.css = `
   bottom: 0;
   z-index: 0;
   width: 100%;
-  height: calc(100% - var(--panel-h, 50%) + 0.5rem);
+  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
   max-width: none;
   margin: 0;
   /* The previews are square and this strip is about twice as wide as it is
@@ -763,6 +830,93 @@ CardGrid.css = `
   display: none;
 }
 
+.card-grid-item.has-still {
+  background-color: transparent;
+  background-image: none;
+  /* Space between the text box and the picture box. */
+  --box-gap: 0.5rem;
+}
+
+/* Waiting for every picture to download: pictures (and the liquid bridge
+   under them) hidden; the coloured text boxes are already there. */
+.card-grid.stills-waiting .card-grid-still,
+.card-grid.stills-waiting .card-grid-goo-bottom {
+  opacity: 0;
+}
+/* All downloaded: they rise into place and fade in, one card after the
+   other. */
+.card-grid.stills-in .card-grid-still,
+.card-grid.stills-in .card-grid-goo-bottom {
+  animation: card-still-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--card-i, 0) * 70ms);
+}
+@keyframes card-still-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-grid.stills-in .card-grid-still,
+  .card-grid.stills-in .card-grid-goo-bottom {
+    animation: none;
+  }
+}
+
+.card-grid-goo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.card-grid-goo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  filter: url(#card-goo);
+  pointer-events: none;
+}
+.card-grid-goo > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-color: var(--card-color);
+  border-radius: 0.5rem;
+}
+.card-grid-goo-top {
+  top: 0;
+  height: var(--panel-h, 50%);
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-goo-bottom {
+  bottom: 0;
+  height: calc(100% - var(--panel-h, 50%) - var(--box-gap, 0px));
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-grid-item.card-panel-instant .card-grid-goo > span {
+  transition: none !important;
+}
+@media (hover: hover) {
+  .card-grid-item.has-still:hover .card-grid-goo-top {
+    height: 0;
+  }
+  .card-grid-item.has-still:hover .card-grid-goo-bottom {
+    height: 100%;
+  }
+}
+.card-grid-item.has-still.is-pressed .card-grid-goo-top,
+.card-grid-item.has-still.is-returning .card-grid-goo-top {
+  height: 0;
+}
+.card-grid-item.has-still.is-pressed .card-grid-goo-bottom,
+.card-grid-item.has-still.is-returning .card-grid-goo-bottom {
+  height: 100%;
+}
+
 .card-grid-item.has-still::before {
   content: "";
   position: absolute;
@@ -773,7 +927,13 @@ CardGrid.css = `
      above the title and at the sides (set by the script). */
   height: var(--panel-h, 50%);
   z-index: 1;
-  background: inherit;
+  /* The card's colour and noise live on this panel; the card itself is
+     see-through, so text and picture read as two separate boxes. */
+  background-color: var(--card-color);
+  background-image: var(--card-noise);
+  background-size: inherit;
+  background-position: inherit;
+  background-blend-mode: inherit;
   border-radius: 0.5rem;
   pointer-events: none;
 }
